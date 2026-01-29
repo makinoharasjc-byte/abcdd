@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>現場写真報告システム</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background: #f4f7f6; }
+        .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; }
+        button { background: #008542; color: white; font-weight: bold; border: none; }
+        .mode-btn { background: #555; margin-bottom: 20px; }
+        #preview img { width: 22%; margin: 1%; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>📷 写真報告アプリ</h2>
+        <input type="text" id="siteId" placeholder="現場名・IDを入力">
+        <input type="text" id="name" placeholder="報告者名">
+        
+        <div id="step-title" style="font-weight: bold; color: #d32f2f;">▼ ステップ選択</div>
+        <select id="action">
+            <option value="before">【1日目】作業前を撮る (4枚)</option>
+            <option value="after">【2日目】作業後を撮って完了 (4枚)</option>
+        </select>
+
+        <input type="file" id="files" accept="image/*" multiple>
+        <div id="preview"></div>
+        
+        <button onclick="sendData()" id="sendBtn">送信する</button>
+        <p id="status"></p>
+    </div>
+
+    <script>
+        const GAS_URL = "ここにGASのURLを貼る";
+        const fileInput = document.getElementById('files');
+        let photoBase64 = [];
+
+        fileInput.addEventListener('change', async (e) => {
+            photoBase64 = [];
+            document.getElementById('preview').innerHTML = "";
+            const files = e.target.files;
+            if(files.length > 4) { alert("一度に送れるのは4枚までです"); return; }
+            
+            for(let file of files) {
+                const reader = new FileReader();
+                reader.onload = (ex) => {
+                    photoBase64.push(ex.target.result);
+                    const img = document.createElement('img');
+                    img.src = ex.target.result;
+                    document.getElementById('preview').appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        async function sendData() {
+            const btn = document.getElementById('sendBtn');
+            const siteId = document.getElementById('siteId').value;
+            const name = document.getElementById('name').value;
+            const action = document.getElementById('action').value;
+
+            if(!siteId || !name || photoBase64.length === 0) return alert("入力が足りません");
+            
+            btn.disabled = true;
+            btn.innerText = "送信中...（30秒ほどかかります）";
+            
+            try {
+                const res = await fetch(GAS_URL, {
+                    method: "POST",
+                    body: JSON.stringify({ siteId, name, action, photos: photoBase64 })
+                });
+                const msg = await res.text();
+                alert(msg);
+                location.reload();
+            } catch(e) {
+                alert("送信エラー。電波の良い場所でやり直してください。");
+                btn.disabled = false;
+                btn.innerText = "送信する";
+            }
+        }
+    </script>
+</body>
+</html>
